@@ -5,27 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#070b18">
 <title>Cascada Pocket – play the melody with your thumbs</title>
-<meta name="description" content="A tiny phone version of Cascada: tap the melody while the rest of the song plays. The full game is on desktop.">
+<meta name="description" content="A tiny phone version of Cascada: tap the melody on a few piano pads with your thumbs while the rest of the song plays. The full game is on desktop.">
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
 :root{--bg:#070b18;--ink:#e9eefc;--dim:#7f8bab;--blue:#4aa3ff;--orange:#ff9a3c;--line:rgba(255,255,255,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
-#game{position:fixed;inset:0;width:100%;height:100%;display:block}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:max(24px,env(safe-area-inset-top)) 22px max(22px,env(safe-area-inset-bottom));background:radial-gradient(120% 80% at 50% 0%,#14204a 0%,var(--bg) 60%);z-index:5;overflow-y:auto;touch-action:pan-y}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));overflow-y:auto;background:var(--bg)}
 .hidden{display:none!important}
 .logo{font-weight:800;letter-spacing:.18em;font-size:40px;background:linear-gradient(90deg,var(--blue),#cfe3ff 45%,var(--orange));-webkit-background-clip:text;background-clip:text;color:transparent;margin:0}
 .sub{color:var(--dim);font-size:13px;letter-spacing:.22em;text-transform:uppercase;margin:6px 0 22px}
-.desk{width:100%;max-width:380px;border:1px solid rgba(255,154,60,.45);background:rgba(255,154,60,.08);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.4;margin-bottom:18px}
+.desk{width:100%;max-width:380px;border:1px solid rgba(255,154,60,.45);background:rgba(255,154,60,.08);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45;margin-bottom:18px}
 .desk b{color:var(--orange)}
 .songs{width:100%;max-width:380px;display:flex;flex-direction:column;gap:8px}
 .song{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);font-size:16px;text-align:left}
 .song small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.song small .best{color:#cfe3ff}
 .song:active{background:rgba(74,163,255,.18)}
 .song .go{color:var(--blue);font-size:20px}
-.diff{display:flex;gap:6px;margin:16px 0 6px;background:rgba(255,255,255,.05);padding:4px;border-radius:999px}
-.diff button{border:0;background:transparent;color:var(--dim);padding:8px 18px;border-radius:999px;font-size:14px}
+.padsLbl{color:var(--dim);font-size:12px;letter-spacing:.18em;text-transform:uppercase;margin:18px 0 6px}
+.diff{display:flex;gap:6px;margin:0 0 6px;background:rgba(255,255,255,.05);padding:4px;border-radius:999px}
+.diff button{border:0;background:transparent;color:var(--dim);padding:8px 20px;border-radius:999px;font-size:15px}
 .diff button.sel{background:var(--blue);color:#04122b;font-weight:700}
 .note{color:var(--dim);font-size:12px;margin-top:14px;text-align:center;max-width:340px;line-height:1.5}
 .note a{color:var(--blue)}
@@ -33,7 +35,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .row{display:flex;gap:10px;margin-top:18px}
 .btn{border:0;border-radius:12px;padding:14px 20px;font-size:16px;font-weight:700;background:var(--blue);color:#04122b}
 .btn.ghost{background:rgba(255,255,255,.08);color:var(--ink)}
-#hud{position:fixed;top:0;left:0;right:0;padding:max(8px,env(safe-area-inset-top)) 12px 0;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim);z-index:3;pointer-events:none}
+.btn.send{background:var(--orange);color:#2b1300;width:100%;margin-top:10px}
+#newBest{color:var(--orange);font-weight:700;letter-spacing:.14em;font-size:12px;text-transform:uppercase;margin-top:6px}
+#hud{position:fixed;top:0;left:0;right:0;padding:max(8px,env(safe-area-inset-top)) 12px 0;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim);pointer-events:none;z-index:2}
 #hud b{color:var(--ink);font-size:16px}
 #quit{pointer-events:auto;border:0;background:rgba(255,255,255,.08);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:13px}
 </style>
@@ -47,16 +51,19 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
   <div class="sub">pocket edition</div>
   <div class="desk">📱 This is a tiny taste. <b>Cascada is way better on a computer</b>: you play the whole song with both hands on your keyboard. Open <b>playcascada.com</b> on your laptop.</div>
   <div class="songs" id="songList"></div>
-  <div class="diff" id="diff"><button data-d="easy">Easy · 3 lanes</button><button data-d="normal" class="sel">Normal · 4 lanes</button></div>
-  <div class="note">Tap the lane when a note hits the line. You play the melody; the rest of the song plays itself.<br>No sound? Turn your ringer on.<br><a href="/?full=1">Open the full desktop version anyway</a></div>
+  <div class="padsLbl">Pads</div>
+  <div class="diff" id="pads"><button data-n="2">2</button><button data-n="4">4</button><button data-n="6">6</button></div>
+  <div class="note">Each pad is a piano note. Tap it when a note hits the line, and hold for long notes. Left thumb plays the left pads, right thumb the right. You play the melody; the rest of the song plays itself.<br>No sound? Turn your ringer on.<br><a href="/?full=1">Open the full game anyway</a></div>
 </div>
 
 <div id="done" class="screen hidden">
   <div class="sub" id="doneTitle"></div>
   <div class="big" id="doneAcc">0%</div>
-  <div style="color:var(--dim)" id="doneLine"></div>
+  <div style="color:var(--dim);text-align:center" id="doneLine"></div>
+  <div id="newBest" class="hidden">New best</div>
   <div class="row"><button class="btn" id="again">Play again</button><button class="btn ghost" id="back">Songs</button></div>
-  <div class="desk" style="margin-top:22px">Now imagine playing <b>both hands</b>. That's the full game. <b>playcascada.com</b> on your computer.</div>
+  <div class="desk" style="margin-top:22px">That was two thumbs. <b>On a computer you play with ten fingers</b>, both hands, the whole song. <b>playcascada.com</b>
+    <button class="btn send" id="send">Send the link to my computer</button></div>
 </div>
 
 <script>
@@ -66,161 +73,256 @@ const cv=$('game'), g=cv.getContext('2d');
 let W=0,H=0,DPR=1;
 function resize(){ DPR=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; g.setTransform(DPR,0,0,DPR,0,0); if(cur) buildMinimap(); }
 addEventListener('resize',resize);
+const store={ get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} } };
 
 // ── audio: a small piano-ish synth on WebAudio ──
 let ac=null, master=null, verb=null;
+const voices=new Set();
 function initAudio(){
   if(ac) return;
   ac=new (window.AudioContext||window.webkitAudioContext)();
   master=ac.createGain(); master.gain.value=0.6;
   const comp=ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
-  // tiny reverb from a noise impulse
   const len=ac.sampleRate*1.4, ir=ac.createBuffer(2,len,ac.sampleRate);
   for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
   verb=ac.createConvolver(); verb.buffer=ir; const vg=ac.createGain(); vg.gain.value=0.22; verb.connect(vg); vg.connect(master);
 }
-function tone(midi,when,dur,vol){
+function voice(midi,when){
   const f=440*Math.pow(2,(midi-69)/12);
-  const o1=ac.createOscillator(), o2=ac.createOscillator(), env=ac.createGain(), lp=ac.createBiquadFilter();
-  o1.type='triangle'; o1.frequency.value=f; o2.type='sine'; o2.frequency.value=f*2;
-  const g2=ac.createGain(); g2.gain.value=0.25;
+  const o1=ac.createOscillator(), o2=ac.createOscillator(), env=ac.createGain(), lp=ac.createBiquadFilter(), g2=ac.createGain();
+  o1.type='triangle'; o1.frequency.value=f; o2.type='sine'; o2.frequency.value=f*2; g2.gain.value=0.25;
   lp.type='lowpass'; lp.frequency.value=Math.min(9000,f*6+800);
   o1.connect(env); o2.connect(g2); g2.connect(env); env.connect(lp); lp.connect(master); lp.connect(verb);
-  const t=Math.max(when,ac.currentTime), d=Math.max(0.25,Math.min(dur+0.3,3));
-  env.gain.setValueAtTime(0,t); env.gain.linearRampToValueAtTime(vol,t+0.006);
-  env.gain.exponentialRampToValueAtTime(vol*0.35,t+0.25); env.gain.exponentialRampToValueAtTime(0.0008,t+d);
-  o1.start(t); o2.start(t); o1.stop(t+d+0.05); o2.stop(t+d+0.05);
+  const t=Math.max(when,ac.currentTime); o1.start(t); o2.start(t);
+  const v={o1,o2,env,t,off:false};
+  v.stop=(at)=>{ if(v.off) return; v.off=true; const s=Math.max(at||ac.currentTime,ac.currentTime);
+    env.gain.cancelScheduledValues(s); env.gain.setValueAtTime(Math.max(0.0001,env.gain.value),s); env.gain.setTargetAtTime(0,s,0.05);
+    o1.stop(s+0.35); o2.stop(s+0.35); setTimeout(()=>voices.delete(v),(s-ac.currentTime+0.4)*1000); };
+  voices.add(v); return v;
 }
-
-// ── song prep: your notes → lanes that follow the tune's contour ──
-let cur=null, diff='normal';
-function prep(song){
-  const L = diff==='easy'?3:4;
-  let mine=song.notes.filter(n=>n[3]).map(n=>({m:n[0],t:n[1],d:n[2],lane:0,st:0}));
-  const backing=song.notes.filter(n=>!n[3]).map(n=>({m:n[0],t:n[1],d:n[2]}));
-  // easy: no two of your notes closer than 0.3s (dropped ones join the backing)
-  if(diff==='easy'){ const kept=[]; let last=-9; for(const n of mine){ if(n.t-last>=0.3){ kept.push(n); last=n.t; } else backing.push({m:n.m,t:n.t,d:n.d}); } mine=kept; backing.sort((a,b)=>a.t-b.t); }
-  // lane = pitch position inside a sliding window of nearby notes, so up means right
-  for(let i=0;i<mine.length;i++){
-    let lo=99,hi=0; for(let j=Math.max(0,i-4);j<=Math.min(mine.length-1,i+4);j++){ lo=Math.min(lo,mine[j].m); hi=Math.max(hi,mine[j].m); }
-    let lane = hi>lo ? Math.round((mine[i].m-lo)/(hi-lo)*(L-1)) : Math.floor((L-1)/2);
-    if(i>0){ const p=mine[i-1];
-      if(mine[i].m===p.m) lane=p.lane;                                  // same note, same lane
-      else if(lane===p.lane && mine[i].t-p.t<1.2) lane=Math.max(0,Math.min(L-1, lane+(mine[i].m>p.m?1:-1)));
-    }
-    mine[i].lane=lane;
-  }
-  const end=Math.max(...song.notes.map(n=>n[1]+n[2]));
-  return {song,L,mine,backing,end};
+// a struck note that rings for its own length (backing, misses)
+function tone(midi,when,dur,vol){
+  const v=voice(midi,when), t=v.t, d=Math.max(0.25,Math.min(dur+0.3,3));
+  v.env.gain.setValueAtTime(0,t); v.env.gain.linearRampToValueAtTime(vol,t+0.006);
+  v.env.gain.exponentialRampToValueAtTime(vol*0.35,t+0.25); v.env.gain.exponentialRampToValueAtTime(0.0008,t+d);
+  v.o1.stop(t+d+0.05); v.o2.stop(t+d+0.05); setTimeout(()=>voices.delete(v),(t-ac.currentTime+d+0.1)*1000);
+  return v;
 }
+// a pressed key: rings (slowly fading, like a piano) until you let go
+function press(midi,vol){
+  const v=voice(midi,ac.currentTime), t=v.t;
+  v.env.gain.setValueAtTime(0,t); v.env.gain.linearRampToValueAtTime(vol,t+0.006);
+  v.env.gain.exponentialRampToValueAtTime(vol*0.5,t+0.3); v.env.gain.exponentialRampToValueAtTime(vol*0.12,t+4);
+  setTimeout(()=>v.stop(),6000);  // nothing rings forever
+  return v;
+}
+function allNotesOff(){ if(!ac) return; for(const v of [...voices]){ v.off=false; v.stop(); } voices.clear(); }
 
-// ── game state ──
+// ── note names ──
+const NN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const nameOf=m=>NN[m%12], octOf=m=>Math.floor(m/12)-1;
+
+// ── song prep: the melody → pads, laid out as Note Maps ──
+// A Note Map is the set of notes on your pads, low to high. It stays put for as
+// long as the tune only uses notes it already has, and changes when it needs a new one.
 const FALL=2.0;            // seconds a note is visible before the line
 const WIN=0.16;            // hit window (s)
-let t0=0, playing=false, sched=0, score=0, combo=0, best=0, hits=0, flashes=[], laneGlow=[0,0,0,0], mini=null;
-function songTime(){ return ac.currentTime - t0; }
+const HOLD_MIN=0.45;       // notes at least this long draw a tail: hold the pad
+let cur=null, N=+(store.get('cascadaPocket.pads')||4); if(![2,4,6].includes(N)) N=4;
+function prep(song){
+  const mine=song.notes.filter(n=>n[3]).map(n=>({m:n[0],t:n[1],d:n[2],col:0,st:0,map:0,held:0,hold:null})).sort((a,b)=>a.t-b.t);
+  const backing=song.notes.filter(n=>!n[3]).map(n=>({m:n[0],t:n[1],d:n[2]})).sort((a,b)=>a.t-b.t);
+  // 1) fewest maps: each map runs as far as it can with ≤ N different notes
+  const starts=[]; let i=0;
+  while(i<mine.length){ starts.push(i); const set=new Set(); while(i<mine.length){ set.add(mine[i].m); if(set.size>N) break; i++; } }
+  // 2) move each change back into the biggest gap in the tune, if the next map still fits
+  for(let k=1;k<starts.length;k++){
+    const end=(k+1<starts.length?starts[k+1]:mine.length), lo=starts[k-1]+1;
+    let bestS=starts[k], bestGap=mine[starts[k]].t-mine[starts[k]-1].t;
+    const set=new Set(); for(let j=starts[k];j<end;j++) set.add(mine[j].m);
+    for(let s=starts[k]-1;s>=lo;s--){ set.add(mine[s].m); if(set.size>N) break;
+      const gap=mine[s].t-mine[s-1].t; if(gap>bestGap+0.05){ bestGap=gap; bestS=s; } }
+    starts[k]=bestS;
+  }
+  // 3) each map's pads, low to high; a map with spare pads borrows nearby notes from the one before
+  const maps=[]; let prev=null;
+  for(let k=0;k<starts.length;k++){
+    const a=starts[k], b=(k+1<starts.length?starts[k+1]:mine.length);
+    const need=[...new Set(mine.slice(a,b).map(n=>n.m))];
+    if(prev){ const c=need.reduce((x,y)=>x+y,0)/need.length; const extra=prev.pads.filter(p=>!need.includes(p)).sort((x,y)=>Math.abs(x-c)-Math.abs(y-c)); while(need.length<N&&extra.length) need.push(extra.shift()); }
+    if(!prev){ let up=1; while(need.length<N){ const hi=Math.max(...need), lo=Math.min(...need); const add=up?hi+2:lo-2; if(!need.includes(add)) need.push(add); up^=1; } }
+    need.sort((x,y)=>x-y);
+    const pads=need.slice(0,N);
+    const gap=a>0? mine[a].t-mine[a-1].t : 9;
+    const at=a>0? mine[a].t-Math.min(gap/2,0.35) : -99;    // when the pads change
+    const m={pads,at,first:a}; maps.push(m); prev=m;
+    for(let j=a;j<b;j++){ mine[j].map=k; mine[j].col=pads.indexOf(mine[j].m); }
+  }
+  const end=Math.max(...song.notes.map(n=>n[1]+n[2]));
+  return {song,mine,backing,maps,end};
+}
+function mapAt(t){ const M=cur.maps; let k=0; while(k+1<M.length && M[k+1].at<=t) k++; return k; }
+
+// ── game state ──
+let t0=0, lat=0, playing=false, sched=0, score=0, combo=0, best=0, hits=0, flashes=[], padGlow=[], mini=null, shownMap=0, mapFlash=0, hint=1;
+const thumbs={L:null,R:null};   // one note per thumb, two at most
+function songTime(){ return ac.currentTime - lat - t0; }
 function start(song){
   initAudio(); if(ac.state==='suspended') ac.resume();
-  cur=prep(song); score=combo=best=hits=0; flashes=[]; sched=0;
-  for(const n of cur.mine) n.st=0;
-  t0=ac.currentTime+1.0; playing=true;
+  lat=Math.min(0.3, ac.outputLatency||ac.baseLatency||0);
+  cur=prep(song); score=combo=best=hits=0; flashes=[]; sched=0; padGlow=new Array(N).fill(0); shownMap=0; mapFlash=0;
+  thumbs.L=thumbs.R=null;
+  t0=ac.currentTime+1.6; playing=true;
   $('menu').classList.add('hidden'); $('done').classList.add('hidden'); $('hud').classList.remove('hidden');
   $('hudTitle').textContent=song.title;
   buildMinimap(); requestAnimationFrame(frame);
 }
-function stop(){ playing=false; $('hud').classList.add('hidden'); }
+function stop(){ playing=false; releaseAll(); allNotesOff(); $('hud').classList.add('hidden'); }
 function finish(){
   stop();
   const acc=Math.round(100*hits/Math.max(1,cur.mine.length));
-  $('doneTitle').textContent=cur.song.title; $('doneAcc').textContent=acc+'%';
-  $('doneLine').textContent=hits+' of '+cur.mine.length+' melody notes · best combo '+best+'×';
-  $('done').classList.remove('hidden');
+  const key='cascadaPocket.best.'+cur.song.id+'.'+N, prev=JSON.parse(store.get(key)||'null');
+  const isBest=!prev || score>prev.score;
+  if(isBest) store.set(key,JSON.stringify({acc,score}));
+  $('doneTitle').textContent=cur.song.title+' · '+N+' pads'; $('doneAcc').textContent=acc+'%';
+  $('doneLine').textContent=hits+' of '+cur.mine.length+' melody notes · best combo '+best+'× · '+score+' points';
+  $('newBest').classList.toggle('hidden',!(isBest&&prev));
+  $('done').classList.remove('hidden'); hint=0; listSongs();
 }
 
 // layout
-function geo(){ const top=54;
-  const lineY=H*0.80; const laneW=Math.min(110,(W-24)/cur.L); const x0=(W-laneW*cur.L)/2; return {top,lineY,laneW,x0}; }
+function geo(){ const top=54, safeB=12;
+  const hwW=Math.min(W-16,560), colW=hwW/N, x0=(W-hwW)/2;
+  const padH=Math.max(96,Math.min(160,H*0.19)); const lineY=H-padH-safeB;
+  return {top,lineY,colW,x0,padH,hwW,hwTop:top+36}; }
 function buildMinimap(){
-  // the whole song, shrunk: backing dim, your notes bright
   const w=W-24, h=26; mini=document.createElement('canvas'); mini.width=w*DPR; mini.height=h*DPR;
   const m=mini.getContext('2d'); m.scale(DPR,DPR);
   const all=cur.song.notes, lo=Math.min(...all.map(n=>n[0])), hi=Math.max(...all.map(n=>n[0]));
   const X=t=>t/cur.end*w, Y=p=>h-2-(p-lo)/Math.max(1,hi-lo)*(h-4);
   m.fillStyle='rgba(255,255,255,.05)'; m.fillRect(0,0,w,h);
   for(const n of cur.backing){ m.fillStyle='rgba(127,139,171,.45)'; m.fillRect(X(n.t),Y(n.m),Math.max(1,X(n.d)),1); }
-  for(const n of cur.mine){ m.fillStyle=n.lane%2?'#ff9a3c':'#4aa3ff'; m.fillRect(X(n.t),Y(n.m)-0.5,Math.max(1.5,X(n.d)),2); }
+  for(const n of cur.mine){ m.fillStyle=n.col<N/2?'#4aa3ff':'#ff9a3c'; m.fillRect(X(n.t),Y(n.m)-0.5,Math.max(1.5,X(n.d)),2); }
 }
-const COLORS=['#4aa3ff','#7cc0ff','#ffbd7a','#ff9a3c'];
-function laneColor(l){ return cur.L===3?['#4aa3ff','#cfe3ff','#ff9a3c'][l]:COLORS[l]; }
+const sideOf=c=>c<N/2?'L':'R';
+function colColor(c,a){ const L=sideOf(c)==='L'; const k=N/2, i=L?c:c-k, f=k>1?i/(k-1):0.5;
+  // left thumb: blues (deep → light toward the middle); right: oranges (light → deep)
+  const rgb=L?[Math.round(74+(124-74)*f),Math.round(163+(192-163)*f),255]:[255,Math.round(189-(189-154)*f),Math.round(122-(122-60)*f)];
+  return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a==null?1:a})`; }
 
 function frame(){
   if(!playing) return;
   const now=songTime();
-  // schedule backing a little ahead
-  while(sched<cur.backing.length && cur.backing[sched].t < now+0.25){ const n=cur.backing[sched++]; tone(n.m,t0+n.t,n.d,0.13); }
+  while(sched<cur.backing.length && cur.backing[sched].t < now+0.25+lat){ const n=cur.backing[sched++]; tone(n.m,t0+n.t,n.d,0.13); }
   // misses: your note passed the window untouched → play it soft so the tune never drops out
-  for(const n of cur.mine){ if(n.st===0 && now>n.t+WIN){ n.st=2; combo=0; tone(n.m,ac.currentTime,n.d,0.07); } }
+  for(const n of cur.mine){ if(n.t>now) break; if(n.st===0 && now>n.t+WIN){ n.st=2; combo=0; tone(n.m,ac.currentTime,n.d,0.07); } }
+  const mk=mapAt(now); if(mk!==shownMap){ shownMap=mk; mapFlash=1; }
   if(now>cur.end+1.2){ finish(); return; }
   draw(now);
   requestAnimationFrame(frame);
 }
+function rr(x,y,w,h,r){ r=Math.max(0,Math.min(r,w/2,h/2)); g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
 function draw(now){
-  const {top,lineY,laneW,x0}=geo();
+  const {top,lineY,colW,x0,padH,hwW,hwTop}=geo();
   g.fillStyle='#070b18'; g.fillRect(0,0,W,H);
-  // minimap + playhead
   if(mini){ const mw=W-24; g.drawImage(mini,12,top,mw,26); g.fillStyle='#fff'; g.fillRect(12+Math.max(0,now)/cur.end*mw,top-2,1.5,30); }
-  // lanes
-  for(let l=0;l<cur.L;l++){
-    const x=x0+l*laneW;
-    g.fillStyle=l%2?'rgba(255,255,255,.025)':'rgba(255,255,255,.045)'; g.fillRect(x,top+36,laneW,H-top-36);
-    if(laneGlow[l]>0){ g.fillStyle=`rgba(255,255,255,${0.12*laneGlow[l]})`; g.fillRect(x,lineY-80,laneW,H-lineY+80); laneGlow[l]=Math.max(0,laneGlow[l]-0.08); }
-  }
-  // hit line
-  g.fillStyle='rgba(255,255,255,.55)'; g.fillRect(x0,lineY-1,laneW*cur.L,2);
+  // columns
+  for(let c=0;c<N;c++){ const x=x0+c*colW;
+    g.fillStyle=c%2?'rgba(255,255,255,.025)':'rgba(255,255,255,.045)'; g.fillRect(x,hwTop,colW,lineY-hwTop); }
+  g.fillStyle='rgba(255,255,255,.18)'; g.fillRect(W/2-0.5,hwTop,1,lineY-hwTop);   // the thumb split
+  const pps=(lineY-hwTop)/FALL, Y=t=>lineY-(t-now)*pps;
+  g.save(); g.beginPath(); g.rect(0,hwTop,W,lineY-hwTop+2); g.clip();
+  // map changes: a line falls with the new pads written on it
+  for(let k=1;k<cur.maps.length;k++){ const m=cur.maps[k], dt=m.at-now; if(dt>FALL+0.1) break; if(dt<0) continue;
+    const y=Y(m.at), prevPads=cur.maps[k-1].pads;
+    g.fillStyle='rgba(233,238,252,.35)'; g.fillRect(x0,y,hwW,1.5);
+    g.font='700 12px system-ui'; g.textAlign='center'; g.textBaseline='bottom';
+    for(let c=0;c<N;c++){ const p=m.pads[c], changed=p!==prevPads[c];
+      g.fillStyle=changed?'rgba(233,238,252,.95)':'rgba(233,238,252,.35)'; g.fillText(nameOf(p),x0+c*colW+colW/2,y-3); } }
   // notes
-  const pps=(lineY-top-36)/FALL;
-  g.save(); g.beginPath(); g.rect(0,top+36,W,H); g.clip();
   for(const n of cur.mine){
-    if(n.st===1) continue;
-    const dt=n.t-now; if(dt>FALL+0.1) break; if(dt<-0.6) continue;
-    const y=lineY-dt*pps, len=Math.max(14,Math.min(n.d,1.2)*pps*0.6);
-    const x=x0+n.lane*laneW+6;
-    g.globalAlpha=n.st===2?0.25:1; g.fillStyle=laneColor(n.lane);
-    rr(x,y-len,laneW-12,len,7); g.fill(); g.globalAlpha=1;
+    const dt=n.t-now; if(dt>FALL+0.1) break;
+    const long=n.d>=HOLD_MIN, tail=long?n.d*pps:0;
+    if(dt<-0.6 && !(long && n.t+n.d>now-0.1)) continue;
+    if(n.st===1 && !long) continue;
+    const x=x0+n.col*colW+6, w=colW-12, yHead=Y(n.t);
+    if(long){ // the tail: bright while you hold it
+      const yEnd=Y(n.t+n.d), yStart=n.st===1? Math.min(lineY,yHead): yHead;
+      g.globalAlpha=n.st===2?0.2:(n.st===1&&!n.hold?0.3:0.75); g.fillStyle=colColor(n.col);
+      rr(x+w*0.3,yEnd,w*0.4,Math.max(0,yStart-yEnd),w*0.2); g.fill(); g.globalAlpha=1;
+      if(n.st===1) continue;
+    }
+    g.globalAlpha=n.st===2?0.25:1; g.fillStyle=colColor(n.col);
+    rr(x,yHead-16,w,16,7); g.fill(); g.globalAlpha=1;
   }
   g.restore();
+  // hit line
+  g.fillStyle='rgba(255,255,255,.6)'; g.fillRect(x0,lineY-1,hwW,2);
+  // pads
+  const pads=cur.maps[shownMap].pads, py=lineY+6, ph=padH-6;
+  for(let c=0;c<N;c++){ const x=x0+c*colW+4, w=colW-8;
+    const on=padGlow[c]>0;
+    g.fillStyle=colColor(c,0.13+0.35*padGlow[c]); rr(x,py,w,ph,14); g.fill();
+    g.strokeStyle=colColor(c,on?0.95:0.45); g.lineWidth=on?2.5:1.5; rr(x,py,w,ph,14); g.stroke();
+    const p=pads[c]; g.textAlign='center'; g.textBaseline='middle';
+    g.globalAlpha=1-0.6*mapFlash*(cur.maps[Math.max(0,shownMap-1)].pads[c]!==p?1:0);
+    g.fillStyle='#e9eefc'; g.font=`800 ${Math.min(34,colW*0.38)}px system-ui`; g.fillText(nameOf(p),x+w/2,py+ph*0.44);
+    g.fillStyle='rgba(233,238,252,.5)'; g.font='600 12px system-ui'; g.fillText(String(octOf(p)),x+w/2,py+ph*0.44+Math.min(26,colW*0.3));
+    g.globalAlpha=1;
+    const held=(thumbs.L&&thumbs.L.col===c)||(thumbs.R&&thumbs.R.col===c);
+    padGlow[c]=held?Math.max(0.6,padGlow[c]-0.04):Math.max(0,padGlow[c]-0.08);
+  }
+  mapFlash=Math.max(0,mapFlash-0.08);
   // hit flashes
   flashes=flashes.filter(f=>f.a>0);
   for(const f of flashes){ g.strokeStyle=`rgba(255,255,255,${f.a})`; g.lineWidth=3; g.beginPath(); g.arc(f.x,lineY,18+(1-f.a)*26,0,7); g.stroke(); f.a-=0.06; }
   // countdown
-  if(now<0){ g.fillStyle='rgba(233,238,252,.85)'; g.font='700 28px system-ui'; g.textAlign='center'; g.fillText('Get ready',W/2,H*0.45); }
+  if(now<0){ g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='rgba(233,238,252,.9)'; g.font='700 28px system-ui'; g.fillText('Get ready',W/2,H*0.4);
+    if(hint){ g.font='600 14px system-ui'; g.fillStyle='rgba(74,163,255,.95)'; g.fillText('◀ left thumb',W/2-hwW/4,lineY-24); g.fillStyle='rgba(255,154,60,.95)'; g.fillText('right thumb ▶',W/2+hwW/4,lineY-24); } }
   $('hudScore').textContent=score; $('hudCombo').textContent=combo+'×';
 }
-function rr(x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
 
-// input: tap anywhere in a lane's column
+// input: tap anywhere in a pad's column. One note per thumb: a new touch on the
+// same side lets go of the old one (your thumb moved).
+const touches=new Map();   // pointerId → {col,side,v,note}
+function release(t){ if(!t) return; if(t.v) t.v.stop(); if(t.note){ t.note.hold=null; } if(thumbs[t.side]===t) thumbs[t.side]=null; for(const [id,x] of touches) if(x===t) touches.delete(id); }
+function releaseAll(){ for(const t of [...touches.values()]) release(t); thumbs.L=thumbs.R=null; }
 cv.addEventListener('pointerdown',e=>{
   if(!playing) return; e.preventDefault();
-  const {laneW,x0}=geo(); const lane=Math.floor((e.clientX-x0)/laneW); if(lane<0||lane>=cur.L) return;
-  laneGlow[lane]=1;
-  const now=songTime(); let best1=null,bd=9;
-  for(const n of cur.mine){ if(n.t>now+WIN) break; if(n.st||n.lane!==lane) continue; const d=Math.abs(n.t-now); if(d<=WIN&&d<bd){bd=d;best1=n;} }
-  if(best1){ best1.st=1; hits++; combo++; best=Math.max(best,combo); score+=Math.round(100*(1-bd/WIN*0.5))*(1+Math.floor(combo/10));
-    tone(best1.m,ac.currentTime,best1.d,0.42); flashes.push({x:x0+lane*laneW+laneW/2,a:1}); }
-  else { combo=0; }
+  const {colW,x0}=geo(); const col=Math.floor((e.clientX-x0)/colW); if(col<0||col>=N) return;
+  const side=sideOf(col); release(thumbs[side]);
+  padGlow[col]=1;
+  const now=songTime(); let hit=null,bd=9;
+  for(const n of cur.mine){ if(n.t>now+WIN) break; if(n.st||n.col!==col) continue; const d=Math.abs(n.t-now); if(d<=WIN&&d<bd){bd=d;hit=n;} }
+  const t={col,side,v:null,note:null};
+  if(hit){ hit.st=1; hits++; combo++; best=Math.max(best,combo); score+=Math.round(100*(1-bd/WIN*0.5))*(1+Math.floor(combo/10));
+    t.v=press(hit.m,0.42); if(hit.d>=HOLD_MIN){ hit.hold=t; t.note=hit; }
+    flashes.push({x:x0+col*colW+colW/2,a:1}); if(navigator.vibrate) try{ navigator.vibrate(8); }catch(_){}
+  } else { combo=0; t.v=press(cur.maps[mapAt(now)].pads[col],0.3); }
+  thumbs[side]=t; touches.set(e.pointerId,t);
+  try{ cv.setPointerCapture(e.pointerId); }catch(_){}
 },{passive:false});
+function up(e){ const t=touches.get(e.pointerId); if(t) release(t); }
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up); cv.addEventListener('lostpointercapture',up);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
 
 // menu
 const list=$('songList');
-for(const s of SONGS){ const b=document.createElement('button'); b.className='song';
-  b.innerHTML=`<span>${s.title}<small>${s.composer||''}</small></span><span class="go">▶</span>`;
-  b.onclick=()=>start(s); list.appendChild(b); }
-$('diff').addEventListener('click',e=>{ const d=e.target.dataset.d; if(!d) return; diff=d; for(const b of $('diff').children) b.classList.toggle('sel',b.dataset.d===d); });
+function listSongs(){ list.innerHTML='';
+  for(const s of SONGS){ const b=document.createElement('button'); b.className='song';
+    const pb=JSON.parse(store.get('cascadaPocket.best.'+s.id+'.'+N)||'null');
+    b.innerHTML=`<span>${s.title}<small>${s.composer||''}${pb?` · <span class="best">best ${pb.acc}%</span>`:''}</small></span><span class="go">▶</span>`;
+    b.onclick=()=>start(s); list.appendChild(b); } }
+function selPads(){ for(const b of $('pads').children) b.classList.toggle('sel',+b.dataset.n===N); }
+$('pads').addEventListener('click',e=>{ const n=+e.target.dataset.n; if(!n) return; N=n; store.set('cascadaPocket.pads',String(N)); selPads(); listSongs(); });
 $('again').onclick=()=>start(cur.song);
 $('back').onclick=()=>{ $('done').classList.add('hidden'); $('menu').classList.remove('hidden'); };
 $('quit').onclick=()=>{ stop(); $('menu').classList.remove('hidden'); };
+$('send').onclick=async()=>{ const url='https://playcascada.com/?full=1', b=$('send');
+  try{ if(navigator.share){ await navigator.share({title:'Cascada',text:'Play this on my computer: Cascada, piano on your keyboard',url}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(url); b.textContent='Link copied'; }catch(e){ b.textContent='playcascada.com'; } };
 document.addEventListener('visibilitychange',()=>{ if(document.hidden && playing){ stop(); $('menu').classList.remove('hidden'); } });
-resize();
+selPads(); listSongs(); resize();
 </script>
 </body>
 </html>
