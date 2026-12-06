@@ -3446,6 +3446,7 @@ function solvePlan(notes){
    editing notes never flips it mid-edit. Maps you shaped yourself (map regions for this
    song, or note-map edits at this level) always stay in use. */
 const _nmAutoChoice = new Map();
+const NOTE_MAPS_TYPING_SLACK = 0.03;   // melody note maps may give up for the typing layout
 function melodyPlayed(){ let c=0; for(const n of (Song.activeNotes||[])) if(n.isMelody && !n.skip) c++; return c; }
 function resolvePlan(){
   const cfg=(typeof CascadaConfig!=='undefined')?CascadaConfig:null;
@@ -3464,9 +3465,16 @@ function resolvePlan(){
     // chart the likely loser first, so the usual winner is already charted when we stop
     const onLast = lvl<=4;
     let on=-1, off=-1;
-    const run=(flag)=>{ cfg.pageStacks=flag; try{ _resolvePlanOnce(); return melodyPlayed(); }catch(e){ return -1; } };
+    const tot={};
+    const run=(flag)=>{ cfg.pageStacks=flag; try{ _resolvePlanOnce(); tot[flag]=(Song.activeNotes||[]).length; return melodyPlayed(); }catch(e){ return -1; } };
     if(onLast){ off=run(false); on=run(true); } else { on=run(true); off=run(false); }
-    want = on>off;
+    // Typing bonus (2026-12-06): from L3 up, note maps carry the typing-prior layouts (home row
+    // first, frequent notes on the best keys), so keep them unless they cost real music — more
+    // than NOTE_MAPS_TYPING_SLACK of the melody OR of all notes the free-shift chart plays. Provisional; revisit if
+    // whole-song layouts become passage-based.
+    want = (lvl>=TYPING_PRIOR_MIN_LEVEL && on>=0)
+      ? (on >= off*(1-NOTE_MAPS_TYPING_SLACK) && (tot[true]||0) >= (tot[false]||0)*(1-NOTE_MAPS_TYPING_SLACK))
+      : (on>off);
     if(cfg.pageStacks!==want){ cfg.pageStacks=want; _resolvePlanOnce(); }
     rec={ on:want, melodyWithMaps:on, melodyWithout:off };
     _nmAutoChoice.set(key, rec);
