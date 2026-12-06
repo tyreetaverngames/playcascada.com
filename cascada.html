@@ -1123,6 +1123,71 @@ const COMFORT_WEIGHTS = {
   lateralStretch: 1.0, // sequence: index yanked off-column while a finger is committed (medium)
 };
 
+// ── TYPING PRIOR (founder, 2026-12-06): WHICH keys a hand uses. A passage should land
+//    on keys a typist already knows: home row first (A S D F / J K L ;), then the
+//    adjacent top row, then the bottom row, the number row last — and spread across
+//    the four finger columns before stacking a second key under one finger. Without
+//    this, "compact" meant compact in x, and x-sorted keys interleave rows
+//    (1 Q A 2 Z W S …), so a 4-note passage became a vertical column under one finger.
+//    Same geometry as the comfort model: finger weights (pinky/ring cost more to move)
+//    and lateral reach from the finger's home key. Pitch order still runs left→right
+//    over the chosen keys (ρ: inversions stay the sin they are above).
+const TYPING_PRIOR = {
+  row:   { 2:0, 1:1.0, 3:1.6, 0:3.0 },   // home, top, bottom, number (row index → cost)
+  reach: 1.0,                            // × finger weight × |x − finger home x|
+  stack: 0.5,                            // per key already chosen under the same finger
+};
+function _typingFinger(key, hand){
+  const c=keyCoord(key); if(!c) return null;
+  const fs = hand==='left' ? ['Lpinky','Lring','Lmiddle','Lindex'] : ['Rindex','Rmiddle','Rring','Rpinky'];
+  let best=null, bd=Infinity;
+  for(const f of fs){ const d=Math.abs(c.x-fingerHomeX(f)); if(d<bd-1e-9){ bd=d; best=f; } }
+  return best;
+}
+// The hand's keys in the order a typist would reach for them (greedy on marginal cost).
+const _typingOrderCache = new Map();
+function typingKeyOrder(keys, hand){
+  const ck = hand+'|'+keys.join('\u0001');
+  if(_typingOrderCache.has(ck)) return _typingOrderCache.get(ck).slice();
+  const P=TYPING_PRIOR, rest=keys.filter(k=>keyCoord(k)), out=[], perFinger={};
+  while(rest.length){
+    let bi=0, bc=Infinity;
+    rest.forEach((k,i)=>{ const c=keyCoord(k), f=_typingFinger(k,hand), fw=(FINGERS[f]||{w:1}).w;
+      const cost=(P.row[c.row]!=null?P.row[c.row]:3) + P.reach*fw*Math.abs(c.x-fingerHomeX(f)) + P.stack*(perFinger[f]||0);
+      if(cost < bc-1e-9){ bc=cost; bi=i; } });
+    const k=rest.splice(bi,1)[0]; out.push(k); const f=_typingFinger(k,hand); perFinger[f]=(perFinger[f]||0)+1;
+  }
+  _typingOrderCache.set(ck, out);
+  return out.slice();
+}
+// The n keys a hand should use for n pitches, in keyboard (x) order — pitch i → key i.
+function typingKeySet(keys, hand, n){
+  return typingKeyOrder(keys, hand).slice(0, Math.max(0, n)).sort((a,b)=>keyCoord(a).x-keyCoord(b).x);
+}
+// Frequency-weighted pick (the "frequent notes on the best keys" optimizer): from a pool of
+// the first n+POOL typing-order keys, choose n keys in keyboard order for the n ascending
+// pitches minimizing Σ count(pitch)·typingKeyCost(key). Order-preserving DP, O(n·pool).
+// So a passage's most-played notes take the home row; rare ones get the top/bottom reach.
+const TYPING_POOL_EXTRA = 3;
+function typingKeySetWeighted(keys, hand, pitches, countOf){
+  const n=pitches.length; if(!countOf) return typingKeySet(keys, hand, n);
+  const pool=typingKeySet(keys, hand, Math.min(keys.length, n+TYPING_POOL_EXTRA)); const m=pool.length;
+  if(m<=n) return pool.slice(0,n);
+  const kc=pool.map(k=>typingKeyCost(k,hand));
+  const D=[]; for(let i=0;i<=n;i++){ D.push(new Array(m+1).fill(Infinity)); } for(let j=0;j<=m;j++) D[0][j]=0;
+  for(let i=1;i<=n;i++) for(let j=i;j<=m;j++){
+    D[i][j]=Math.min(D[i][j-1], D[i-1][j-1] + (countOf[pitches[i-1]]||1)*kc[j-1]); }
+  const out=new Array(n); let j=m;
+  for(let i=n;i>=1;i--){ while(j>i && D[i][j-1]<=D[i][j]+1e-12 && D[i][j-1]===D[i][j]) j--; out[i-1]=pool[j-1]; j--; }
+  return out;
+}
+function typingKeyCost(key, hand){
+  const c=keyCoord(key); if(!c) return 0; const f=_typingFinger(key,hand); const fw=(FINGERS[f]||{w:1}).w;
+  return (TYPING_PRIOR.row[c.row]!=null?TYPING_PRIOR.row[c.row]:3) + TYPING_PRIOR.reach*fw*Math.abs(c.x-fingerHomeX(f));
+}
+// The typing prior governs multi-row levels (L3+). L0–L2 are one row already.
+const TYPING_PRIOR_MIN_LEVEL = 3;
+
 function _lvlId(level){ return (level && typeof level==='object') ? (level.id|0) : (level|0); }
 function _handSpan(level){ const v = level && typeof level==='object' && level.handSpanKeys; return (v>=1)?v:5; }
 
@@ -1387,6 +1452,15 @@ function mapPlan(plan, level, config){
       }
       return total;
     };
+    // Typing prior (L3+): the hand uses the n keys a typist reaches for first (home row,
+    // then top, bottom, number), pitch ascending left→right over them — no column stacks,
+    // no scrambled order. Below L3 the level is one row and the rank search is unchanged.
+    if(lvl.id >= TYPING_PRIOR_MIN_LEVEL && typeof typingKeySet==='function'){
+      const cnt={}; for(const n of hNotes) cnt[n.pitch]=(cnt[n.pitch]||0)+1;
+      const tk = typingKeySetWeighted(keys, hand, pageP, cnt);
+      for(let i=0;i<pageP.length;i++) mapping.byPitch[pageP[i]] = tk[i];
+      continue;
+    }
     const asg = localSearchMapping(pageP.length, keys.length, cost, { orderLocked, budgetMs:50 });
     for(let i=0;i<pageP.length;i++) mapping.byPitch[pageP[i]] = keys[asg[i]];
   }
@@ -1726,6 +1800,11 @@ function _windowsFor(pitches, width){
 // anchors keep every pitch inside the window [a, a+width-1] → a ∈ [hi-(width-1), lo].
 function _bestAnchor(range, countOf, shape, hand, lvlId, alphaRow){
   const lo=range[0], hi=range[range.length-1], width=shape.width;
+  if(shape.typing){   // typing prior: the window's pitches sit on the hand's first-reached keys
+    const tk=typingKeySetWeighted(shape.keyByOffset, hand, range, countOf); let r=0;
+    range.forEach((p,i)=>{ r += (countOf[p]||1) * typingKeyCost(tk[i], hand); });
+    return { anchor:lo, reach:r };
+  }
   const aMin=hi-(width-1), aMax=lo;
   let best=aMax, bestR=Infinity;
   for(let a=aMax; a>=aMin; a--){
@@ -1770,6 +1849,7 @@ function _partitionDP(distinct, countOf, shape, hand, lvlId, weights){
 // byPitch maps only the song pitches present in the window to their chromatic key; the
 // SLICE built downstream still carries ALL keys (the full base shape).
 function _shapePage(win, shape){
+  if(win.shape) shape = win.shape;
   const anchor = (win.anchor!=null) ? win.anchor : win.lo;
   const byPitch={};
   for(const p of win.set){ const k=shape.keyByOffset[p-anchor]; if(k) byPitch[p]=k; }
@@ -1786,6 +1866,14 @@ function _handShape(level, hand){
     : keys;
   return { keyByOffset:hk, width: hk.length||1 };
 }
+// Typing-prior page shape (L3+): only the window's own pitches get keys — the n keys a
+// typist reaches for first, in keyboard order (pitch ascending left→right). keyByOffset
+// is SPARSE (no key on a semitone the window doesn't play), anchored at the window low.
+function _typingShape(win, shape, hand){
+  const ps=[...win.set].sort((a,b)=>a-b), tk=typingKeySetWeighted(shape.keyByOffset, hand, ps, shape.countOf);
+  const kbo=new Array(shape.width); ps.forEach((p,i)=>{ if(tk[i]) kbo[p-ps[0]]=tk[i]; });
+  return { keyByOffset:kbo, width:shape.width, typing:true };
+}
 
 // One hand → a stack of the base note map placed at the few anchors needed to cover the
 // part, plus the time sequence over it. The sequence changes page only where the music
@@ -1797,15 +1885,18 @@ function _segmentHand(notes, level, cfg, hand){
   const shape = _handShape(level, hand);
   const width = shape.width;
   const lvlId = _lvlIdOf(level);
+  if(lvlId >= TYPING_PRIOR_MIN_LEVEL && typeof typingKeySet==='function') shape.typing = true;
   const weights = Object.assign({}, SEGMENT_DEFAULTS.mapWeights, cfg.mapWeights||{});
 
   // 1 — note maps over the hand's distinct pitches: comfort-weighted partition + anchors
   //     (L≤1 → greedy cover; anchors = window low, since reach is flat there anyway).
   const distinct = [...new Set(ns.map(n=>n.pitch))].sort((a,b)=>a-b);
   const countOf={}; for(const n of ns){ countOf[n.pitch]=(countOf[n.pitch]||0)+1; }
+  shape.countOf = countOf;
   const wins = (lvlId<=1)
     ? _windowsFor(distinct, width)
     : _partitionDP(distinct, countOf, shape, hand, lvlId, weights);
+  if(shape.typing) for(const w of wins){ w.anchor = w.lo; w.shape = _typingShape(w, shape, hand); }
   const winOf = new Map();                        // pitch -> window index
   wins.forEach((w,i)=>{ for(const p of w.set) winOf.set(p,i); });
 
@@ -1823,13 +1914,31 @@ function _segmentHand(notes, level, cfg, hand){
     ch.win=bestW; prevW=bestW;
   }
 
+  // 2¼ — typing pages hold only the pitches they play (no chromatic filler), so each page
+  //     also takes the pitches of every chord assigned to it, nearest first, while the page
+  //     still fits one hand-width of keys — a chord that straddles two windows stays whole
+  //     on the map it plays from (the full chromatic shape used to cover this for free).
+  if(shape.typing){
+    const extra = wins.map(()=>new Set());
+    for(const ch of chords) for(const n of ch.notes) if(!wins[ch.win].set.has(n.pitch)) extra[ch.win].add(n.pitch);
+    wins.forEach((w,wi)=>{
+      if(!extra[wi].size) return;
+      let lo=w.lo, hi=w.hi;
+      const ex=[...extra[wi]].sort((a,b)=>Math.min(Math.abs(a-lo),Math.abs(a-hi))-Math.min(Math.abs(b-lo),Math.abs(b-hi)));
+      for(const p of ex){ const nlo=Math.min(lo,p), nhi=Math.max(hi,p);
+        if(nhi-nlo < width && w.set.size < width){ w.set.add(p); lo=nlo; hi=nhi; } }
+      w.lo=lo; w.hi=hi; w.anchor=lo; w.shape=_typingShape(w, shape, hand);
+    });
+  }
+
   // 2½ — keep map changes out of tight gaps. A change landing in a gap shorter than minShiftGap
   //     (onset to onset) can't protect both hit windows, so walk it back to the nearest wider gap
   //     — provided the NEW map can already play every chord in between (its whole shape range,
   //     not just the pitches it was built from). Same maps; only the switch point moves (before
   //     the stack is built, so a map that ends up unused never becomes a page).
   const covers = (wi, ch) => { const anchor = (wins[wi].anchor!=null) ? wins[wi].anchor : wins[wi].lo;
-    return ch.notes.every(n => { const o = n.pitch - anchor; return o >= 0 && o < width && !!shape.keyByOffset[o]; }); };
+    const sh = wins[wi].shape || shape;
+    return ch.notes.every(n => { const o = n.pitch - anchor; return o >= 0 && o < width && !!sh.keyByOffset[o]; }); };
   const minGap = cfg.minShiftGap || 0;
   if(minGap > 0) for(let j=1;j<chords.length;j++){
     const c = chords[j], target = c.win;
@@ -1838,6 +1947,20 @@ function _segmentHand(notes, level, cfg, hand){
       if(!covers(target, chords[k])) break;
       if(k===0 || chords[k].t - chords[k-1].t >= minGap){ for(let q=k;q<j;q++) chords[q].win = target; break; }
     }
+  }
+
+  // 2¾ — typing pages: the switch into a map can lead its first note (auto-shift moves early so
+  //     you see it coming), so the new map also carries the last notes of the map before it
+  //     that fall inside that lead — they stay playable through the change.
+  if(shape.typing){
+    const LEAD_S = 0.6, touched = new Set();
+    for(let j=1;j<chords.length;j++){
+      const wi=chords[j].win; if(chords[j-1].win===wi) continue; const w=wins[wi];
+      for(let k=j-1;k>=0 && chords[j].t-chords[k].t<=LEAD_S;k--) for(const n of chords[k].notes){
+        if(w.set.has(n.pitch)) continue; const nlo=Math.min(w.lo,n.pitch), nhi=Math.max(w.hi,n.pitch);
+        if(nhi-nlo < width && w.set.size < width){ w.set.add(n.pitch); w.lo=nlo; w.hi=nhi; touched.add(wi); } }
+    }
+    for(const wi of touched){ const w=wins[wi]; w.anchor=w.lo; w.shape=_typingShape(w, shape, hand); }
   }
 
   // 3 — only windows actually used become pages; order by pitch ascending so "up" on the
