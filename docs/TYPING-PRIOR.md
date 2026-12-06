@@ -55,3 +55,6 @@ maple-leaf-rag       slices->slices play 2525->2529/2566 | before home 30% top 2
 easy-winners         pages ->slices play 2388->2508/2524 | before home 28% top 34% bot 23% num 15% | after home 20% top 22% bot 28% num 30%
 solace               slices->pages  play 2123->2086/2164 | before home 28% top 26% bot 21% num 25% | after home 37% top 22% bot 26% num 14%
 ```
+
+## Setting: KEY LAYOUT (Teklet → PLAY → under Note maps)
+`TYPING` (default) / `CLASSIC`. It applies at L3+ and is saved with the player's settings. CLASSIC turns off all three parts (the typing key choice, sparse note maps and the auto-chooser bonus), so its charts are identical to the earlier ones. New seeds carry the layout (`kl:'t'|'c'` in the changes part). Seeds made before this have no `kl` and load as CLASSIC, so already-posted seeds still give the keys shown in their videos. Loading a seed switches the player's layout to the seed's, the same as it already does for level.

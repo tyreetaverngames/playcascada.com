@@ -546,6 +546,11 @@ input[type=color].swatch::-webkit-color-swatch{border:none;border-radius:3px;}
       </div>
       <button class="tk" id="mapBtn" title="Show the keyboard map">&#9000; MAP · keyboard</button>
       <label class="chk" title="Note maps switch on by themselves for any song and level where they let you play more of the melody. Tick or untick this to set it yourself for every song."><input type="checkbox" id="pagesChk"> Note maps · auto when they add melody</label>
+      <div class="tkLabel">KEY LAYOUT · level 3 and up</div>
+      <div class="seg" id="layoutSeg" title="Typing puts notes where your fingers already type: home row first, then the row above, then below, the number row last, and the notes you play most on the best keys. Classic is the earlier layout.">
+        <button data-layout="typing" class="sel">TYPING</button>
+        <button data-layout="classic">CLASSIC</button>
+      </div>
     </div>
     <div class="tkSection" data-tab="PLAY">
       <div class="tkLabel">ASSISTS · the easy buttons</div>
@@ -1187,6 +1192,11 @@ function typingKeyCost(key, hand){
 }
 // The typing prior governs multi-row levels (L3+). L0–L2 are one row already.
 const TYPING_PRIOR_MIN_LEVEL = 3;
+// Player setting (Teklet · KEY LAYOUT): 'typing' (default) or 'classic' (the pre-2026-12 layouts).
+function typingLayoutOn(lvlId){
+  if(!(lvlId >= TYPING_PRIOR_MIN_LEVEL)) return false;
+  return !(typeof CascadaConfig!=='undefined' && CascadaConfig && CascadaConfig.keyLayout==='classic');
+}
 
 function _lvlId(level){ return (level && typeof level==='object') ? (level.id|0) : (level|0); }
 function _handSpan(level){ const v = level && typeof level==='object' && level.handSpanKeys; return (v>=1)?v:5; }
@@ -1455,7 +1465,7 @@ function mapPlan(plan, level, config){
     // Typing prior (L3+): the hand uses the n keys a typist reaches for first (home row,
     // then top, bottom, number), pitch ascending left→right over them — no column stacks,
     // no scrambled order. Below L3 the level is one row and the rank search is unchanged.
-    if(lvl.id >= TYPING_PRIOR_MIN_LEVEL && typeof typingKeySet==='function'){
+    if(typeof typingLayoutOn==='function' && typingLayoutOn(lvl.id)){
       const cnt={}; for(const n of hNotes) cnt[n.pitch]=(cnt[n.pitch]||0)+1;
       const tk = typingKeySetWeighted(keys, hand, pageP, cnt);
       for(let i=0;i<pageP.length;i++) mapping.byPitch[pageP[i]] = tk[i];
@@ -1885,7 +1895,7 @@ function _segmentHand(notes, level, cfg, hand){
   const shape = _handShape(level, hand);
   const width = shape.width;
   const lvlId = _lvlIdOf(level);
-  if(lvlId >= TYPING_PRIOR_MIN_LEVEL && typeof typingKeySet==='function') shape.typing = true;
+  if(typeof typingLayoutOn==='function' && typingLayoutOn(lvlId)) shape.typing = true;
   const weights = Object.assign({}, SEGMENT_DEFAULTS.mapWeights, cfg.mapWeights||{});
 
   // 1 — note maps over the hand's distinct pitches: comfort-weighted partition + anchors
@@ -3458,7 +3468,7 @@ function resolvePlan(){
     const edited=Object.keys(cfg.noteMapEdits||{}).some(k=>k.indexOf(lvl+':')===0);
     if((sched && Object.keys(sched).length) || edited) want=true;
   }catch(e){}
-  const key=(Song.fp||Song.title||'')+'|'+lvl+'|'+Song.version.id;
+  const key=(Song.fp||Song.title||'')+'|'+lvl+'|'+Song.version.id+'|'+(cfg.keyLayout==='classic'?'c':'t');
   let rec = (want===undefined) ? _nmAutoChoice.get(key) : { on:true, pinned:true };
   if(rec){ want=rec.on; cfg.pageStacks=want; _resolvePlanOnce(); }
   else {
@@ -3472,7 +3482,7 @@ function resolvePlan(){
     // first, frequent notes on the best keys), so keep them unless they cost real music — more
     // than NOTE_MAPS_TYPING_SLACK of the melody OR of all notes the free-shift chart plays. Provisional; revisit if
     // whole-song layouts become passage-based.
-    want = (lvl>=TYPING_PRIOR_MIN_LEVEL && on>=0)
+    want = (typingLayoutOn(lvl) && on>=0)
       ? (on >= off*(1-NOTE_MAPS_TYPING_SLACK) && (tot[true]||0) >= (tot[false]||0)*(1-NOTE_MAPS_TYPING_SLACK))
       : (on>off);
     if(cfg.pageStacks!==want){ cfg.pageStacks=want; _resolvePlanOnce(); }
@@ -7867,6 +7877,22 @@ document.querySelectorAll('#modeSeg button').forEach(b=>{
 
 /* §4.4 page-stacks toggle: reuse a small set of maps (segmentMap) instead of free octave
    shifts. Implies ergonomic. Re-charts the current song and persists. */
+function syncKeyLayoutUI(){
+  const v=(typeof CascadaConfig!=='undefined' && CascadaConfig.keyLayout==='classic')?'classic':'typing';
+  document.querySelectorAll('#layoutSeg button').forEach(b=>b.classList.toggle('sel', b.dataset.layout===v));
+}
+if($('layoutSeg')) $('layoutSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  if(typeof Transport!=='undefined' && Transport.playing){ flash('Pause to change your key layout'); return; }
+  const v=b.dataset.layout; const c=liveConfig(); if(c.keyLayout===v) return; c.keyLayout=v; loadConfig(c);
+  syncKeyLayoutUI();
+  if(typeof applyErgonomicLayout==='function' && CascadaConfig.mapper==='ergonomic') applyErgonomicLayout(false);
+  else if(typeof resolvePlan==='function' && Song.notes && Song.notes.length) resolvePlan();
+  if(typeof buildNoteMapList==='function') buildNoteMapList();
+  if(typeof draw==='function') draw();
+  if(typeof persistSettings==='function') persistSettings(true);
+  if(typeof refreshSeed==='function') refreshSeed();
+  flash(v==='typing'?'Key layout: TYPING — home row first':'Key layout: CLASSIC');
+});
 if($('pagesChk')) $('pagesChk').onchange=()=>{
   mapperChosen=true;
   const on=$('pagesChk').checked;
@@ -8096,6 +8122,7 @@ function _settingsSnapshot(){
     mapperChosen: mapperChosen,
     pageStacks: (typeof CascadaConfig!=='undefined') ? !!CascadaConfig.pageStacks : false,
     noteMapsAuto: (typeof CascadaConfig!=='undefined') ? CascadaConfig.noteMapsAuto!==false : true,
+    keyLayout: (typeof CascadaConfig!=='undefined' && CascadaConfig.keyLayout==='classic') ? 'classic' : 'typing',
     noteMapEdits: (typeof CascadaConfig!=='undefined' && CascadaConfig.noteMapEdits) ? CascadaConfig.noteMapEdits : undefined,
     mapSchedules: (typeof CascadaConfig!=='undefined' && CascadaConfig.mapSchedules) ? CascadaConfig.mapSchedules : undefined,
     songEdits: (typeof CascadaConfig!=='undefined' && CascadaConfig.songEdits) ? CascadaConfig.songEdits : undefined,
@@ -8188,6 +8215,8 @@ function applyPersistedSettings(){
     if(s.songEdits && typeof s.songEdits==='object') c.songEdits=s.songEdits;
     loadConfig(c);
   }
+  if(s.keyLayout==='classic' || s.keyLayout==='typing'){ const c=liveConfig(); c.keyLayout=s.keyLayout; loadConfig(c); }
+  if($('layoutSeg')) syncKeyLayoutUI();
   if((s.mapperChosen || !_auto) && s.mapper==='ergonomic'){
     const c=liveConfig(); c.mapper='ergonomic'; if(Number.isInteger(s.level)) c.level=s.level;
     if(typeof s.pageStacks==='boolean') c.pageStacks=s.pageStacks;
@@ -9874,6 +9903,7 @@ function _changesForSeed(){
   if (Object.keys(k).length) out.k = k;
   const reg = CascadaConfig && CascadaConfig.mapSchedules && CascadaConfig.mapSchedules[fp + '|' + lvl]; if (reg) out.r = reg;
   const e = songEditsSnapshot(); if (e) out.e = e;
+  out.kl = (CascadaConfig && CascadaConfig.keyLayout === 'classic') ? 'c' : 't';   // key layout, so a seed charts the same keys
   return out;
 }
 async function makeSeed(){
@@ -9899,7 +9929,9 @@ async function loadSeed(str){
   const sd = parseSeed(str); if (!sd) throw new Error('That isn’t a Cascada seed');
   if (typeof Transport !== 'undefined' && Transport.playing) Transport.pause();
   const ch = sd.changes ? await unpackJSON(sd.changes) : {};
-  const c = liveConfig(); c.level = sd.level; c.mapper = 'ergonomic'; c.pageStacks = true; loadConfig(c);
+  // seeds made before the key-layout setting have no kl: they were charted with the classic layout
+  const c = liveConfig(); c.level = sd.level; c.mapper = 'ergonomic'; c.pageStacks = true; c.keyLayout = (ch.kl === 't') ? 'typing' : 'classic'; loadConfig(c);
+  if (typeof syncKeyLayoutUI === 'function') syncKeyLayoutUI();
   if (sd.kind === 'b') { if (!loadBakedSong(sd.song)) throw new Error('That song isn’t in this version of Cascada'); }
   else if (sd.kind === 'l') loadLibrarySong(sd.song);
   else if (sd.kind === 'd') loadDemo();
@@ -10127,6 +10159,9 @@ const DEFAULT_CONFIG = {
   // play MORE of the melody than free octave shifts (decided in resolvePlan). Ticking the
   // Teklet box or ?pages=1/0 is a manual choice and turns auto off.
   noteMapsAuto: true,
+  // KEY LAYOUT (L3+): 'typing' = home row first, frequent notes on the best keys (typing
+  // prior); 'classic' = the earlier x-compact layouts. Seeds carry it (changes.kl).
+  keyLayout: 'typing',
   // Per-note-map key→note EDITS (the Teklet note-map editor). Keyed by
   // "<levelId>:<hand>:<anchor>"; value is { computerKey: offsetFromAnchor }. Applied in
   // resolvePagesPlan so a specific note map can reassign which note each key plays,
@@ -10338,6 +10373,7 @@ function loadConfig(partial){
       if(partial.mapper === 'ergonomic' || partial.mapper === 'legacy') c.mapper = partial.mapper;
       if(typeof partial.pageStacks === 'boolean') c.pageStacks = partial.pageStacks;
       if(typeof partial.noteMapsAuto === 'boolean') c.noteMapsAuto = partial.noteMapsAuto;
+      if(partial.keyLayout === 'typing' || partial.keyLayout === 'classic') c.keyLayout = partial.keyLayout;
       // note-map edits: { "lvl:hand:anchor": { key: offset(int) } } — validate shape, drop garbage.
       if(partial.noteMapEdits && typeof partial.noteMapEdits === 'object'){
         const out={};
@@ -10616,6 +10652,7 @@ function mergeProfile(loaded){
       if(typeof s.mapperChosen==='boolean') p.settings.mapperChosen=s.mapperChosen;
       if(typeof s.pageStacks==='boolean') p.settings.pageStacks=s.pageStacks;
       if(typeof s.noteMapsAuto==='boolean') p.settings.noteMapsAuto=s.noteMapsAuto;
+      if(s.keyLayout==='typing'||s.keyLayout==='classic') p.settings.keyLayout=s.keyLayout;
       if(s.noteMapEdits && typeof s.noteMapEdits==='object') p.settings.noteMapEdits=s.noteMapEdits;
       if(s.mapSchedules && typeof s.mapSchedules==='object') p.settings.mapSchedules=s.mapSchedules;
       if(s.songEdits && typeof s.songEdits==='object') p.settings.songEdits=s.songEdits;
