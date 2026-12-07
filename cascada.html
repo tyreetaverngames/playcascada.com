@@ -3124,7 +3124,7 @@ function sliceStates(subset, slice){
       if (!k) { ok = false; break; }
       used.add(k);
       assigns.push({ origIdx: note.origIdx, slice: slice.id, key: k, midi: note.midi,
-                     startSec: note.startSec, durationSec: note.durationSec });
+                     startSec: note.startSec, durationSec: note.durationSec, holdSec: note.holdSec });
     }
     if (ok) out.push({ anchor: a, assigns });
   }
@@ -3316,7 +3316,7 @@ function solvePlanSlices(notes, slices, opts){
     let transT = curT;
     if (step.ei > 0) {
       let pend = prevEvT;
-      for (const n of events[step.ei - 1].notes) { const e = n.startSec + (n.durationSec || 0); if (e > pend) pend = e; }
+      for (const n of events[step.ei - 1].notes) { const e = n.startSec + (typeof holdOf==='function' ? holdOf(n) : (n.durationSec || 0)); if (e > pend) pend = e; }
       transT = clamp(pend, prevEvT + 0.03, curT);
     }
     const shifts = [];
@@ -3493,7 +3493,29 @@ function resolvePlan(){
   try{ if(typeof document!=='undefined'){ const el=document.getElementById('pagesChk'); if(el) el.checked=want; }
        if(before!==want && typeof buildNoteMapList==='function') buildNoteMapList(); }catch(e){}
 }
+/* HOLD LENGTH (2026-12-06, shared with the video pipeline — keep the two identical):
+   how long a finger HOLDS a note's key, as opposed to how long it rings. Imported MIDIs
+   often carry the full pedal ring as the duration (a tapped note "lasting" 5 s), which made
+   the solver think keys/fingers were still busy and drop real melody notes.
+     hold = max(0.08, min(durationSec, 0.35, nextSamePitchOnset − startSec − 0.03))
+   Used wherever the chart solver asks "is this key / finger still held?". durationSec and
+   playback length are unchanged — the note still rings for its full length. */
+const HOLD_MIN_SEC = 0.08, HOLD_MAX_SEC = 0.35, HOLD_REPEAT_GAP_SEC = 0.03;
+function computeHolds(notes){
+  const byPitch = new Map();
+  for(const n of notes){ (byPitch.get(n.midi) || byPitch.set(n.midi, []).get(n.midi)).push(n); }
+  for(const arr of byPitch.values()){
+    arr.sort((a,b)=>a.startSec-b.startSec);
+    for(let i=0;i<arr.length;i++){ const n=arr[i];
+      let h = Math.min(n.durationSec||0, HOLD_MAX_SEC);
+      for(let j=i+1;j<arr.length;j++){ if(arr[j].startSec > n.startSec){ h = Math.min(h, arr[j].startSec - n.startSec - HOLD_REPEAT_GAP_SEC); break; } }
+      n.holdSec = Math.max(HOLD_MIN_SEC, h);
+    }
+  }
+}
+function holdOf(n){ return (n && Number.isFinite(n.holdSec)) ? n.holdSec : Math.min(HOLD_MAX_SEC, Math.max(HOLD_MIN_SEC, (n&&n.durationSec)||0)); }
 function _resolvePlanOnce(){
+  try{ computeHolds(Song.notes||[]); }catch(e){}
   for(const n of Song.notes){ n.hand=null; n.slice=null; n.key=null; n.skip=false; n.backing=false; n.handBlocked=false; }
   const ver = Song.version;
   const active = (ver? ver.notes : Song.notes).slice().sort((a,b)=>a.startSec-b.startSec);
@@ -3636,7 +3658,7 @@ function repairKeyOverlaps(active){
       }
       if(!moved){ n.skip=true; continue; }
     }
-    const end=n.startSec+(n.durationSec||0);
+    const end=n.startSec+holdOf(n);   // key busy for the HOLD, not the ring
     if(busy[n.key]==null || end>busy[n.key]) busy[n.key]=end;
   }
 }
@@ -3664,7 +3686,7 @@ function capSimultaneity(active, cap){
     for(const n of notes){
       const on = n.startSec;
       for(let i=sounding.length-1;i>=0;i--){ if(sounding[i]._end <= on + 1e-6) sounding.splice(i,1); }
-      n._end = on + (n.durationSec || 0);
+      n._end = on + holdOf(n);                            // fingers busy for the HOLD, not the ring
       sounding.push(n);
       while(sounding.length > cap){
         let w = 0;
@@ -5163,6 +5185,27 @@ function layout(){
 }
 
 const activeKeys = new Map();   // midi -> {color, until} currently sounding (from song)
+/* LIT WINDOW (shared with the video pipeline): a played note's piano key AND its computer key
+   light for the same window — on at the hit, off at the note's end or LIT_GAP_SEC (~2 frames)
+   before that same piano key OR that same computer key is struck again, whichever is first.
+   So fast repeats visibly flash on both instead of staying lit through the ring. */
+const LIT_GAP_SEC = 0.07;
+let _litFor = null, _litEnd = new WeakMap();
+function litEnd(n, list){
+  if(_litFor !== list){ _litFor = list; _litEnd = new WeakMap();
+    const ns = (list||[]).filter(x=>!x.skip).slice().sort((a,b)=>a.startSec-b.startSec);
+    const nextBy = new Map();                       // walk backwards: next onset per piano key / computer key
+    for(let i=ns.length-1;i>=0;i--){ const n2=ns[i];
+      let e = n2.startSec + (n2.durationSec||0);
+      const nm = nextBy.get('m'+n2.midi), nk = n2.key ? nextBy.get('k'+n2.key) : null;
+      if(nm!=null && nm>n2.startSec) e = Math.min(e, nm - LIT_GAP_SEC);
+      if(nk!=null && nk>n2.startSec) e = Math.min(e, nk - LIT_GAP_SEC);
+      _litEnd.set(n2, Math.max(n2.startSec + 0.02, e));
+      nextBy.set('m'+n2.midi, n2.startSec); if(n2.key) nextBy.set('k'+n2.key, n2.startSec);
+    }
+  }
+  const v = _litEnd.get(n); return (v!=null) ? v : n.startSec + (n.durationSec||0);
+}
 const pressed = new Map();      // midi -> true (user)
 const hitFlash = new Map();     // midi -> ts of correct hit
 const notePulse = new Map();    // note(obj) -> {ts, tier} — the note lights & pulses on a hit
@@ -5223,7 +5266,7 @@ function draw(){
     // so a short note you're being asked to play never hides under the piano.
     if(n!==gateNote && (by < laneTop-40 || ty > hitY+4)) continue;   // offscreen
     onscreen.push({n,ty,by});
-    if(t>=n.startSec && t<=n.startSec+n.durationSec) activeKeys.set(n.midi, n.hand||'right');
+    if(t>=n.startSec && t<=litEnd(n, list)) activeKeys.set(n.midi, n.hand||'right');
   }
   drawGhostNotes(t);              // ghost (auto-played) notes fall semi-transparent BEHIND yours
   drawHitGlow(onscreen);         // §8.1 glow + rush — composited BEHIND the notes so they stay hard-edged
@@ -6756,7 +6799,8 @@ const SpaceFX = (()=>{
     const list=Song.activeNotes||[], gateNote=(Transport.autoSlow?Transport.gateNote:null), vis=[], sounding=[];
     for(const n of list){
       let by=hitY-(n.startSec-t)*FALL, ty=by-n.durationSec*FALL; const isGate=(n===gateNote);
-      if(t>=n.startSec && t<=n.startSec+n.durationSec){ activeKeys.set(n.midi, n.slice||n.hand||'right'); sounding.push(n); }
+      if(t>=n.startSec && t<=n.startSec+n.durationSec) sounding.push(n);
+      if(t>=n.startSec && t<=litEnd(n, list)) activeKeys.set(n.midi, n.slice||n.hand||'right');
       if(!isGate && (by<-40 || ty>hitY+4)) continue;
       if(isGate && by>hitY){ const hh=Math.max(n.durationSec*FALL,26); by=hitY; ty=hitY-hh; }
       vis.push([n,ty,by,isGate]);
@@ -6799,7 +6843,7 @@ const SpaceFX = (()=>{
       const litKeys=new Map();
       if(typeof down!=='undefined') for(const [k,m] of down){ const o=own[k]; litKeys.set(k,{ m, p:o?PS(o.s):P(HAND.right) }); }
       if(UI.mode==='listen'){ const D=s.beam==='shot'?s.shotFrames/30:0;
-        for(const n of list){ if(n.skip || !n.key) continue; if(t>=n.startSec-D && t<=n.startSec+n.durationSec) litKeys.set(n.key,{ m:n.midi, p:PN(n) }); } }
+        for(const n of list){ if(n.skip || !n.key) continue; if(t>=n.startSec-D && t<=litEnd(n, list)) litKeys.set(n.key,{ m:n.midi, p:PN(n) }); } }
       drawKeysLit(litKeys, own);
       drawBeams(litKeys, T);
     }
