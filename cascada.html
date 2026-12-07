@@ -3384,6 +3384,20 @@ const SHIFT = {
 };
 const KEY_LABEL = {tab:'TAB', shift_l:'⇧', shift_r:'⇧', enter:'⏎', ';':';', ',':','};
 const keyLabel = k => KEY_LABEL[k] || k.toUpperCase();
+/* KEY GLYPH (shared with the video pipeline): punctuation key labels ( , . ; ' / ) are a few
+   pixels at letter size and read as "no key". Draw them at 2x (tall ; / at 1.4x), weight 800, with a thin stroke in
+   the fill colour, nudged to sit centred like a letter. Letters are unchanged. */
+const PUNCT_KEY_NUDGE = { ',':-0.18, '.':-0.18, ';':-0.07, "'":0.15, '/':0 };   // × size; − = up
+function keyGlyph(ctx, text, x, y, px, weight){
+  const t=String(text);
+  if(t.length!==1 || !(t in PUNCT_KEY_NUDGE)){ ctx.font=`${weight||''}${px}px 'Share Tech Mono', monospace`; ctx.fillText(t,x,y); return; }
+  // tall glyphs (; /) at 1.4x so they stay inside the note's tag; the dot-sized ones at 2x
+  const sz=Math.round(px*((t===';'||t==='/')?1.4:2));
+  ctx.save(); ctx.font=`800 ${sz}px 'Share Tech Mono', monospace`;
+  const yy=y+PUNCT_KEY_NUDGE[t]*sz;
+  ctx.lineWidth=Math.max(1, sz*0.035); ctx.strokeStyle=ctx.fillStyle; ctx.lineJoin='round';
+  ctx.strokeText(t,x,yy); ctx.fillText(t,x,yy); ctx.restore();
+}
 
 // Which computer key plays `midi` in slice `sliceId` at an explicit `anchor`
 // (or null). Works for ANY slice shape: a key matches when its OFFSET from the
@@ -5541,10 +5555,10 @@ function drawSliceKeyLetters(anchors){
       g.font="800 15px 'Share Tech Mono', monospace";            // one size on black + white keys
       if(ge.isBlk){
         g.fillStyle='#ffffff';                                   // white letter on black keys
-        g.fillText(letter, ge.cx, ge.y+ge.h-6);
+        keyGlyph(g, letter, ge.cx, ge.y+ge.h-6, 15, '800 ');
       } else {
         g.fillStyle='#000000';                                   // black letter on white keys
-        g.fillText(letter, ge.cx, ge.y+ge.h-20);
+        keyGlyph(g, letter, ge.cx, ge.y+ge.h-20, 15, '800 ');
       }
       g.restore();
     }
@@ -6343,9 +6357,9 @@ const SpaceFX = (()=>{
       for(const e of (s.keys||[])){ const m=a+e.off, ge=geom[m]; if(!ge || lit.has(m) || !onScreen(ge)) continue;
         const letter=keyLabel(e.key||''); if(!letter) continue;
         const fs=keyLetterSize(); g.font=`800 ${fs}px 'Share Tech Mono', monospace`;   // same size on black + white keys
-        if(ge.isBlk){ g.fillStyle=p.bright; g.fillText(letter,ge.cx,ge.y+ge.h-6); }
+        if(ge.isBlk){ g.fillStyle=p.bright; keyGlyph(g,letter,ge.cx,ge.y+ge.h-6,fs,'800 '); }
         else {
-          g.fillStyle = S().pianoStyle==='ivory' ? rgbs(mixc(p.c,[0,0,0],.35)) : p.bright; g.fillText(letter,ge.cx,ge.y+ge.h-pianoH*.18); } } }
+          g.fillStyle = S().pianoStyle==='ivory' ? rgbs(mixc(p.c,[0,0,0],.35)) : p.bright; keyGlyph(g,letter,ge.cx,ge.y+ge.h-pianoH*.18,fs,'800 '); } } }
   }
 
   // ── piano ──
@@ -6472,6 +6486,7 @@ const SpaceFX = (()=>{
   }
   function capSize(){ const cw=cl(whiteW*(W/(camW*whiteW))*1.05, 15, 42); return [cw, cw*1.36]; }
   function drawLabel(n, ty, by){
+    const fk=(txt,x,y,px,w)=>keyGlyph(g,txt,x,y,px,w);
     const s=S(); if(s.labels==='none' || !n.key) return;
     const ge=geom[n.midi]; if(!ge) return;
     const p=n.skip?null:PN(n), b=Math.min(by,pianoTop)-3, [CW,CH]=capSize(), key=n.skip?'·':keyLabel(n.key);
@@ -6481,15 +6496,15 @@ const SpaceFX = (()=>{
       const cy=b-CH, x=ge.cx-CW/2;
       g.shadowBlur=6*SH; g.shadowColor='rgba(0,0,0,.6)'; rrp(g,x,cy,CW,CH,6); g.fillStyle=rgbas(mixc(p.c,[4,6,14],.72),.92); g.fill(); g.shadowBlur=0;   // dark, but tinted so the hand color still reads
       rrp(g,x,cy,CW,CH,6); g.lineWidth=1.5; g.strokeStyle=p.edge; g.stroke();
-      g.font=`${Math.round(CW*.66)}px 'Share Tech Mono', monospace`; g.fillStyle='#fff'; g.fillText(key,ge.cx,cy+CH*.36);
+      g.fillStyle='#fff'; fk(key,ge.cx,cy+CH*.36,Math.round(CW*.66),'');
       g.fillStyle=p.soft; g.fillRect(x+3,cy+CH*.62,CW-6,1);
       g.font=`700 ${Math.round(CW*.44)}px Rajdhani, sans-serif`; g.fillStyle=p.bright; g.fillText(noteName(n.midi),ge.cx,cy+CH*.81);
     } else if(s.labels==='letter' && p){
       const sz=CW, cy=b-sz; rrp(g,ge.cx-sz/2,cy,sz,sz,6); g.fillStyle=rgbas(mixc(p.c,[4,6,14],.72),.9); g.fill(); g.lineWidth=1.5; g.strokeStyle=p.edge; g.stroke();
-      g.font=`${Math.round(sz*.66)}px 'Share Tech Mono', monospace`; g.fillStyle='#fff'; g.fillText(key,ge.cx,cy+sz*.52);
+      g.fillStyle='#fff'; fk(key,ge.cx,cy+sz*.52,Math.round(sz*.66),'');
     } else {   // 'inline' (and skipped notes): text floating on the note
       g.shadowBlur=5; g.shadowColor='rgba(0,0,0,.9)'; g.fillStyle='#fff';
-      g.font=`700 ${Math.round(CW*.62)}px 'Share Tech Mono', monospace`; g.fillText(key,ge.cx,b-CH*.6);
+      fk(key,ge.cx,b-CH*.6,Math.round(CW*.62),'700 ');
       if(!n.skip){ g.font=`700 ${Math.round(CW*.42)}px Rajdhani, sans-serif`; g.fillText(noteName(n.midi),ge.cx,b-CH*.2); }
     }
     g.restore();
